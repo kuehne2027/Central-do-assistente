@@ -427,7 +427,8 @@ tbody tr:hover{background:#FBFDFE;}
   body{background:#fff;}
   .wrap{padding:0;margin:0;max-width:none;}
   #cardsArea{gap:14px;}
-  .badge{box-shadow:none;border:1px solid #999;break-inside:avoid;}
+  .badge{box-shadow:none;border:1px solid #999;break-inside:avoid;page-break-inside:avoid;}
+  .fold-pair{break-inside:avoid;page-break-inside:avoid;}
   .panel{display:none !important;}
   .panel.active{display:block !important;}
   .pwd-actions{display:none !important;}
@@ -512,6 +513,7 @@ tbody tr:hover{background:#FBFDFE;}
     <div class="cracha-controls">
       <div class="select-hint"><b id="selCount">0</b> selecionado(s) para gerar</div>
       <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost btn-sm" id="btnSelAll">Selecionar todos</button>
         <button class="btn btn-ghost btn-sm" id="btnSelNone">Limpar seleção</button>
       </div>
     </div>
@@ -571,6 +573,7 @@ tbody tr:hover{background:#FBFDFE;}
     <div class="print-actions">
       <button class="btn btn-gold" id="btnGerar">Gerar cartões</button>
       <button class="btn btn-primary" id="btnImprimir">🖨 Imprimir / Baixar PDF</button>
+      <button class="btn btn-gold" id="btnImprimirTodos" title="Seleciona todo mundo do banco, gera os cartões e abre a impressão">🖨 Imprimir todos de uma vez</button>
     </div>
 
     <div id="cardsArea"></div>
@@ -3541,6 +3544,35 @@ var qrcode = function() {
   function updateSelCount(){
     document.getElementById('selCount').textContent = selected.size;
   }
+  // Quem tem o dado necessário para o tipo de cartão escolhido
+  function temDadosParaTipo(r){
+    if(tipoCartao === 'lenel') return !!String(r.grootId||'').trim();
+    if(tipoCartao === 'credencial') return !!String(r.login||'').trim();
+    return !!(String(r.login||'').trim() || String(r.grootId||'').trim());
+  }
+  function selecionarTodos(){
+    let pulados = 0;
+    db.forEach(r=>{ if(temDadosParaTipo(r)) selected.add(r.id); else pulados++; });
+    renderPicker(); renderSelectedChips(); updateSelCount();
+    return pulados;
+  }
+  document.getElementById('btnSelAll').addEventListener('click', ()=>{
+    if(db.length === 0){ toast('O banco está vazio.'); return; }
+    const pulados = selecionarTodos();
+    toast(selected.size + ' selecionado(s)' + (pulados ? ' · ' + pulados + ' sem ' + (tipoCartao==='lenel'?'Groot ID':'login') + ' ficaram de fora' : '') + '.');
+  });
+  document.getElementById('btnImprimirTodos').addEventListener('click', ()=>{
+    if(db.length === 0){ toast('O banco está vazio.'); return; }
+    const pulados = selecionarTodos();
+    if(selected.size === 0){ toast('Ninguém com os dados necessários para esse tipo de cartão.'); return; }
+    const total = selected.size;
+    if(!confirm('Gerar e imprimir ' + total + ' cartão(ões) de uma vez?' + (pulados ? '\n(' + pulados + ' pessoa(s) sem ' + (tipoCartao==='lenel'?'Groot ID':'login') + ' ficam de fora)' : ''))) return;
+    toast('Gerando ' + total + ' cartões…');
+    setTimeout(()=>{
+      document.getElementById('btnGerar').click();
+      setTimeout(()=>{ applyPrintSetup(); window.print(); }, 400);
+    }, 50);
+  });
   document.getElementById('btnSelNone').addEventListener('click', ()=>{
     selected.clear();
     renderPicker();
