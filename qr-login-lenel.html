@@ -3552,7 +3552,7 @@ var qrcode = function() {
   }
   function selecionarTodos(){
     let pulados = 0;
-    db.forEach(r=>{ if(temDadosParaTipo(r)) selected.add(r.id); else pulados++; });
+    db.forEach(r=>{ if(!knAtivo(r)) return; if(temDadosParaTipo(r)) selected.add(r.id); else pulados++; });
     renderPicker(); renderSelectedChips(); updateSelCount();
     return pulados;
   }
